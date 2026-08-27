@@ -11,20 +11,72 @@ if (typeof ImageEngine !== 'undefined' && ImageEngine.createLetterFBitmap) {
 }
 
 const OpticalColors = {
-  ray1: '#38bdf8',       // Cyan: Parallel -> Focus
-  ray2: '#f59e0b',       // Amber: Focus -> Parallel (or Pole Law)
-  ray3: '#10b981',       // Emerald: Through Center/Pole
-  rayVirt: '#f43f5e',    // Rose: Virtual back-projections
+  ray1: '#38bdf8',       // Cyan: Parallel ray
+  ray2: '#f59e0b',       // Amber: Secondary parallel / focus ray
+  ray3: '#10b981',       // Emerald: Axis center ray
+  rayVirt: '#f43f5e',    // Rose: Virtual back-traces
   flameCore: '#ffffff',
   flameMid: '#fbbf24',
   flameOuter: '#f97316',
   flameHalo: 'rgba(245, 158, 11, 0.18)'
 };
 
+// Dynamic Textbook Landmark Bar Renderer
+function renderLandmarkBar() {
+  const bar = document.getElementById('landmarkBar');
+  if (!bar) return;
+  bar.innerHTML = '';
+
+  const f = Math.abs(State.f);
+  let buttons = [];
+
+  if (State.type === 'concave_mirror') {
+    buttons = [
+      { label: 'u = ∞ (Infinity)', targetU: -520 },
+      { label: 'Beyond C (u > 2f)', targetU: -(2 * f + 80) },
+      { label: 'At C (u = 2f)', targetU: -(2 * f) },
+      { label: 'Between C & F', targetU: -(1.5 * f) },
+      { label: 'At Focus (u = f)', targetU: -f },
+      { label: 'Inside Focus (u < f)', targetU: -(0.5 * f) }
+    ];
+  } else if (State.type === 'convex_mirror') {
+    buttons = [
+      { label: 'u = ∞ (Infinity)', targetU: -520 },
+      { label: 'Between ∞ & Pole', targetU: -(1.8 * f) }
+    ];
+  } else if (State.type === 'convex_lens') {
+    buttons = [
+      { label: 'u = ∞ (Infinity)', targetU: -520 },
+      { label: 'Beyond 2F₁ (u > 2f)', targetU: -(2 * f + 80) },
+      { label: 'At 2F₁ (u = 2f)', targetU: -(2 * f) },
+      { label: 'Between 2F₁ & F₁', targetU: -(1.5 * f) },
+      { label: 'At Focus F₁ (u = f)', targetU: -f },
+      { label: 'Inside F₁ (u < f)', targetU: -(0.5 * f) }
+    ];
+  } else if (State.type === 'concave_lens') {
+    buttons = [
+      { label: 'u = ∞ (Infinity)', targetU: -520 },
+      { label: 'Between ∞ & Optical Center', targetU: -(1.8 * f) }
+    ];
+  }
+
+  buttons.forEach(cfg => {
+    const btn = document.createElement('button');
+    btn.className = 'snap-btn';
+    btn.textContent = cfg.label;
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.snap-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      State.targetU = cfg.targetU;
+    });
+    bar.appendChild(btn);
+  });
+}
+
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
   const width = (viewport && viewport.clientWidth) ? viewport.clientWidth : 800;
-  const height = (viewport && viewport.clientHeight) ? viewport.clientHeight : 400;
+  const height = (viewport && viewport.clientHeight) ? viewport.clientHeight : 420;
 
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
@@ -45,8 +97,9 @@ function getCSS(prop) {
 function getCurvedHitX(y, isMirror, isConcave, R, ox, oy) {
   if (!isMirror) return ox;
   let dy = y - oy;
-  let sagitta = R - Math.sqrt(Math.max(0, R * R - dy * dy));
-  return isConcave ? ox + sagitta : ox - sagitta;
+  let radTerm = Math.max(0, R * R - dy * dy);
+  let sagitta = R - Math.sqrt(radTerm);
+  return isConcave ? (ox + sagitta) : (ox - sagitta);
 }
 
 function drawDottedRay(x1, y1, x2, y2, color, offset, dashPattern = [6, 8]) {
@@ -61,27 +114,27 @@ function drawDottedRay(x1, y1, x2, y2, color, offset, dashPattern = [6, 8]) {
   ctx.setLineDash([]);
 }
 
-function castRayToBounds(startX, startY, slope, targetDirectionX, bounds) {
-  let targetX = targetDirectionX > 0 ? bounds.maxX : bounds.minX;
+function castRay(startX, startY, slope, targetDirectionX) {
+  let extent = 5000;
+  let targetX = startX + (targetDirectionX > 0 ? extent : -extent);
   let targetY = startY + slope * (targetX - startX);
   return { x: targetX, y: targetY };
 }
 
-function drawOpticalGraphic(x, baseY, topY, type, isImage, isReal, m = 1.0) {
+function drawOpticalGraphic(x, baseY, topY, type, isImage, isReal, alpha = 1.0) {
   let h = baseY - topY;
   let absH = Math.abs(h);
   let isUpright = h >= 0;
 
   ctx.save();
+  ctx.globalAlpha = alpha;
 
   if (type === 'candle') {
     let w = 8;
     let wickHeight = 6;
     let candleBodyTop = baseY - h + (isUpright ? 14 : -14);
 
-    if (isImage && !isReal) {
-      ctx.globalAlpha = 0.7;
-    }
+    if (isImage && !isReal) ctx.globalAlpha = alpha * 0.7;
 
     ctx.fillStyle = isImage ? (isReal ? '#94a3b8' : '#64748b') : '#e2e8f0';
     ctx.fillRect(x - w / 2, Math.min(baseY, candleBodyTop), w, Math.abs(baseY - candleBodyTop));
@@ -130,29 +183,23 @@ function drawOpticalGraphic(x, baseY, topY, type, isImage, isReal, m = 1.0) {
     let img = ImageEngine.customImage;
     let aspect = img.width / img.height;
     let cardWidth = absH * aspect;
-
     ctx.translate(x, baseY);
     if (!isUpright) ctx.scale(1, -1);
-    if (isImage && !isReal) ctx.globalAlpha = 0.65;
-
+    if (isImage && !isReal) ctx.globalAlpha = alpha * 0.65;
     ctx.drawImage(img, -cardWidth / 2, -absH, cardWidth, absH);
     ctx.strokeStyle = isImage ? (isReal ? 'var(--text-main)' : 'var(--text-dim)') : 'var(--text-main)';
     ctx.lineWidth = 1.2;
     ctx.strokeRect(-cardWidth / 2, -absH, cardWidth, absH);
-
   } else if (type === 'letter_f' && letterFCanvas) {
     let aspect = letterFCanvas.width / letterFCanvas.height;
     let cardWidth = absH * aspect;
-
     ctx.translate(x, baseY);
     if (!isUpright) ctx.scale(1, -1);
-    if (isImage && !isReal) ctx.globalAlpha = 0.65;
-
+    if (isImage && !isReal) ctx.globalAlpha = alpha * 0.65;
     ctx.drawImage(letterFCanvas, -cardWidth / 2, -absH, cardWidth, absH);
     ctx.strokeStyle = isImage ? (isReal ? 'var(--text-main)' : 'var(--text-dim)') : 'var(--text-main)';
     ctx.lineWidth = 1.2;
     ctx.strokeRect(-cardWidth / 2, -absH, cardWidth, absH);
-
   } else if (type === 'pin') {
     ctx.strokeStyle = isImage ? (isReal ? '#38bdf8' : '#f43f5e') : '#ffffff';
     ctx.lineWidth = 2;
@@ -160,12 +207,10 @@ function drawOpticalGraphic(x, baseY, topY, type, isImage, isReal, m = 1.0) {
     ctx.moveTo(x, baseY);
     ctx.lineTo(x, topY);
     ctx.stroke();
-
     ctx.fillStyle = isImage ? (isReal ? '#38bdf8' : '#f43f5e') : '#38bdf8';
     ctx.beginPath();
     ctx.arc(x, topY, 4, 0, 2 * Math.PI);
     ctx.fill();
-
   } else {
     ctx.strokeStyle = isImage ? (isReal ? '#38bdf8' : '#f43f5e') : '#ffffff';
     ctx.lineWidth = 2;
@@ -183,10 +228,11 @@ function drawOpticalGraphic(x, baseY, topY, type, isImage, isReal, m = 1.0) {
 }
 
 function render() {
+  State.u += (State.targetU - State.u) * 0.15;
   State.zoom += (State.targetZoom - State.zoom) * 0.12;
 
   const width = (viewport && viewport.clientWidth) ? viewport.clientWidth : 800;
-  const height = (viewport && viewport.clientHeight) ? viewport.clientHeight : 400;
+  const height = (viewport && viewport.clientHeight) ? viewport.clientHeight : 420;
 
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -198,32 +244,23 @@ function render() {
   const ox = State.ox;
   const oy = State.oy;
 
-  const bounds = {
-    minX: ox - (State.panX + ox) / State.zoom - 80,
-    maxX: ox + (width - State.panX - ox) / State.zoom + 80,
-    minY: oy - (State.panY + oy) / State.zoom - 80,
-    maxY: oy + (height - State.panY - oy) / State.zoom + 80
-  };
+  let viewMinX = ox - (State.panX + ox) / State.zoom - 200;
+  let viewMaxX = ox + (width - State.panX - ox) / State.zoom + 200;
 
-  // Coordinate Grid
+  // Grid
   ctx.strokeStyle = getCSS('--grid') || '#12151d';
   ctx.lineWidth = 1 / State.zoom;
   ctx.beginPath();
-  let startGridX = Math.floor(bounds.minX / 20) * 20;
-  let endGridX = Math.ceil(bounds.maxX / 20) * 20;
-  let startGridY = Math.floor(bounds.minY / 20) * 20;
-  let endGridY = Math.ceil(bounds.maxY / 20) * 20;
-
-  for (let x = startGridX; x <= endGridX; x += 20) { ctx.moveTo(x, bounds.minY); ctx.lineTo(x, bounds.maxY); }
-  for (let y = startGridY; y <= endGridY; y += 20) { ctx.moveTo(bounds.minX, y); ctx.lineTo(bounds.maxX, y); }
+  for (let x = Math.floor(viewMinX / 20) * 20; x <= viewMaxX; x += 20) { ctx.moveTo(x, oy - 2000); ctx.lineTo(x, oy + 2000); }
+  for (let y = oy - 2000; y <= oy + 2000; y += 20) { ctx.moveTo(viewMinX, y); ctx.lineTo(viewMaxX, y); }
   ctx.stroke();
 
-  // Metric cm Ticks on Axis
+  // Metric Ticks
   ctx.strokeStyle = getCSS('--border-strong') || '#2d3345';
   ctx.fillStyle = getCSS('--text-dim') || '#404656';
   ctx.font = '8px monospace';
   ctx.textAlign = 'center';
-  for (let x = Math.floor(bounds.minX / 50) * 50; x <= bounds.maxX; x += 50) {
+  for (let x = Math.floor(viewMinX / 50) * 50; x <= viewMaxX; x += 50) {
     ctx.beginPath();
     ctx.moveTo(ox + (x - ox), oy - 3);
     ctx.lineTo(ox + (x - ox), oy + 3);
@@ -234,18 +271,18 @@ function render() {
     }
   }
 
-  // Principal Axis
+  // Axis Line
   ctx.strokeStyle = getCSS('--axis') || '#262b3a';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(bounds.minX, oy);
-  ctx.lineTo(bounds.maxX, oy);
+  ctx.moveTo(viewMinX, oy);
+  ctx.lineTo(viewMaxX, oy);
   ctx.stroke();
 
   const results = solveOptics();
   updateTelemetry(results);
 
-  const { f_signed, u_signed, ho_signed, v_signed, m, hi, isLens, isReal } = results;
+  const { f_signed, u_signed, ho_signed, v_signed, hi, isLens, isReal, isInfinityObj } = results;
   const isConcave = State.type.startsWith('concave');
   const isMirror = State.type.includes('mirror');
   const R = Math.abs(2 * State.f);
@@ -253,7 +290,6 @@ function render() {
   const Fx = isLens ? (ox - Math.abs(State.f)) : (ox + f_signed);
   const Cx = isLens ? (ox - 2 * Math.abs(State.f)) : (ox + 2 * f_signed);
   const F2x = isLens ? (ox + Math.abs(State.f)) : null;
-  const C2x = isLens ? (ox + 2 * Math.abs(State.f)) : null;
 
   let maxAp = Math.max(R * 0.98, State.aperture);
   let ap = Math.min(State.aperture, maxAp);
@@ -264,7 +300,6 @@ function render() {
     ctx.setLineDash([3, 5]);
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
     ctx.lineWidth = 1.2;
-
     if (isLens) {
       ctx.beginPath();
       ctx.arc(ox - R, oy, R, 0, 2 * Math.PI);
@@ -279,41 +314,32 @@ function render() {
     ctx.restore();
   }
 
-  // Draw Cardinal Points
-  function drawPoint(x, label, isDraggable) {
-    ctx.strokeStyle = isDraggable ? '#38bdf8' : (getCSS('--border-strong') || '#2d3345');
+  function drawPoint(x, label) {
+    ctx.strokeStyle = '#2d3345';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(x, oy - 5);
     ctx.lineTo(x, oy + 5);
     ctx.stroke();
-
-    if (isDraggable) {
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(x, oy, 2.5, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = isDraggable ? '#38bdf8' : (getCSS('--text-muted') || '#6b7280');
+    ctx.fillStyle = '#6b7280';
     ctx.font = '10px monospace';
     ctx.textAlign = 'center';
     ctx.fillText(label, x, oy + 16);
   }
 
-  drawPoint(Fx, isLens ? 'F₁' : 'F', true);
-  drawPoint(Cx, isLens ? '2F₁' : 'C', false);
-  if (isLens && F2x !== null && C2x !== null) {
-    drawPoint(F2x, 'F₂', false);
-    drawPoint(C2x, '2F₂', false);
+  drawPoint(Fx, isLens ? 'F₁' : 'F');
+  drawPoint(Cx, isLens ? '2F₁' : 'C');
+  if (isLens && F2x !== null) {
+    drawPoint(F2x, 'F₂');
+    drawPoint(ox + 2 * Math.abs(State.f), '2F₂');
   }
 
-  // Optical Element
+  // Optical Element Geometry
   ctx.strokeStyle = getCSS('--optic-body') || '#ffffff';
   ctx.lineWidth = 2.0;
   ctx.beginPath();
 
-  let lensThickness = Math.max(6, Math.min(24, (2400 / State.f)));
+  let lensThickness = Math.max(8, Math.min(24, (2400 / State.f)));
   let arcRatio = Math.min(0.98, ap / R);
   let arc = Math.asin(arcRatio);
 
@@ -324,42 +350,105 @@ function render() {
   } else if (State.type === 'convex_lens') {
     ctx.ellipse(ox, oy, lensThickness / 2, ap, 0, 0, 2 * Math.PI);
   } else if (State.type === 'concave_lens') {
-    ctx.moveTo(ox - lensThickness / 2, oy - ap);
-    ctx.lineTo(ox - lensThickness / 2, oy + ap);
-    ctx.moveTo(ox + lensThickness / 2, oy - ap);
-    ctx.lineTo(ox + lensThickness / 2, oy + ap);
+    let w = lensThickness / 2;
+    ctx.moveTo(ox - w, oy - ap);
+    ctx.quadraticCurveTo(ox + w * 0.5, oy, ox - w, oy + ap);
+    ctx.lineTo(ox + w, oy + ap);
+    ctx.quadraticCurveTo(ox - w * 0.5, oy, ox + w, oy - ap);
+    ctx.closePath();
   }
   ctx.stroke();
 
-  ctx.fillStyle = getCSS('--text-dim') || '#404656';
+  ctx.fillStyle = '#404656';
   ctx.font = '9px monospace';
   ctx.fillText('P/O', ox, oy - 8);
 
-  // Object Vector (AB)
+  // -------------------------------------------------------------
+  // CONTINUOUS SMOOTH OBJECT GLIDE & FADE AT INFINITY BOUNDARY
+  // -------------------------------------------------------------
   const objX = ox + u_signed;
   const objTopY = oy - ho_signed;
-  drawOpticalGraphic(objX, oy, objTopY, State.objectType, false, false);
+  const absU = Math.abs(u_signed);
 
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath();
-  ctx.arc(objX, objTopY, 2.5, 0, 2 * Math.PI);
-  ctx.fill();
+  // Smoothly blend opacity between finite space (u = 420) and infinity (u = 500)
+  let objAlpha = 1.0;
+  if (absU >= 420) {
+    objAlpha = Math.max(0, 1 - (absU - 420) / 80);
+  }
 
-  ctx.fillStyle = getCSS('--text-main') || '#f1f3f7';
-  ctx.font = '9px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('OBJ', objX, objTopY - (ho_signed >= 0 ? 8 : -14));
+  if (objAlpha > 0.01) {
+    drawOpticalGraphic(objX, oy, objTopY, State.objectType, false, false, objAlpha);
 
-  // Ray Tracing & Intersections
-  if (isFinite(v_signed)) {
+    ctx.save();
+    ctx.globalAlpha = objAlpha;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(objX, objTopY, 2.5, 0, 2 * Math.PI);
+    ctx.fill();
+
+    ctx.fillStyle = '#f1f3f7';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('OBJ', objX, objTopY - (ho_signed >= 0 ? 8 : -14));
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------
+  // IMAGE FORMATION & RAY TRACING
+  // -------------------------------------------------------------
+  if (isInfinityObj) {
+    // PARALLEL BEAM FROM INFINITY (Sun / distant source)
+    const targetFocusX = isLens ? (isConcave ? Fx : F2x) : Fx;
+    const imgX = ox + v_signed;
+
+    let hitX1 = getCurvedHitX(oy - ap * 0.75, isMirror, isConcave, R, ox, oy);
+    drawDottedRay(viewMinX, oy - ap * 0.75, hitX1, oy - ap * 0.75, OpticalColors.ray1, pulseOffset, [8, 8]);
+    
+    let slopeTop = (oy - (oy - ap * 0.75)) / (targetFocusX - hitX1);
+    let dirTop = isLens ? 1 : -1;
+    let endTop = castRay(hitX1, oy - ap * 0.75, slopeTop, dirTop);
+    drawDottedRay(hitX1, oy - ap * 0.75, endTop.x, endTop.y, OpticalColors.ray1, pulseOffset, [8, 8]);
+
+    let hitX2 = getCurvedHitX(oy + ap * 0.75, isMirror, isConcave, R, ox, oy);
+    drawDottedRay(viewMinX, oy + ap * 0.75, hitX2, oy + ap * 0.75, OpticalColors.ray2, pulseOffset, [8, 8]);
+    
+    let slopeBottom = (oy - (oy + ap * 0.75)) / (targetFocusX - hitX2);
+    let dirBottom = isLens ? 1 : -1;
+    let endBottom = castRay(hitX2, oy + ap * 0.75, slopeBottom, dirBottom);
+    drawDottedRay(hitX2, oy + ap * 0.75, endBottom.x, endBottom.y, OpticalColors.ray2, pulseOffset, [8, 8]);
+
+    if (!isReal) {
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = OpticalColors.rayVirt;
+      ctx.beginPath();
+      ctx.moveTo(hitX1, oy - ap * 0.75);
+      ctx.lineTo(imgX, oy);
+      ctx.moveTo(hitX2, oy + ap * 0.75);
+      ctx.lineTo(imgX, oy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(imgX, oy, 4, 0, 2 * Math.PI);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('POINT IMG', imgX, oy - 12);
+
+  } else if (isFinite(v_signed)) {
+    // STANDARD FINITE POSITIONS
     const imgX = ox + v_signed;
     const imgTopY = oy - hi;
 
-    drawOpticalGraphic(imgX, oy, imgTopY, State.objectType, true, isReal, m);
+    drawOpticalGraphic(imgX, oy, imgTopY, State.objectType, true, isReal);
     ctx.fillStyle = isReal ? '#38bdf8' : OpticalColors.rayVirt;
     ctx.fillText('IMG', imgX, imgTopY + (hi >= 0 ? -8 : 14));
 
-    // Ray 1: Parallel to Axis
+    // RAY 1: Parallel to Axis
     let hitX1 = getCurvedHitX(objTopY, isMirror, isConcave, R, ox, oy);
     drawDottedRay(objX, objTopY, hitX1, objTopY, OpticalColors.ray1, pulseOffset, [8, 8]);
 
@@ -373,11 +462,16 @@ function render() {
         dir1 = 1;
       }
     } else {
-      slope1 = (oy - objTopY) / (Fx - hitX1);
-      dir1 = -1;
+      if (isConcave) {
+        slope1 = (oy - objTopY) / (Fx - hitX1);
+        dir1 = -1;
+      } else {
+        slope1 = (objTopY - oy) / (hitX1 - Fx);
+        dir1 = -1;
+      }
     }
 
-    let ray1End = castRayToBounds(hitX1, objTopY, slope1, dir1, bounds);
+    let ray1End = castRay(hitX1, objTopY, slope1, dir1);
     drawDottedRay(hitX1, objTopY, ray1End.x, ray1End.y, OpticalColors.ray1, pulseOffset, [8, 8]);
 
     if (!isReal) {
@@ -390,14 +484,14 @@ function render() {
       ctx.setLineDash([]);
     }
 
-    // Ray 2: Through Focus or Pole
+    // RAY 2: Through Focus or Pole
     let distToF = Math.abs(objX - Fx);
     if (distToF < 8) {
       drawDottedRay(objX, objTopY, ox, oy, OpticalColors.ray2, pulseOffset, [5, 6]);
       let slopeP = isLens ? (oy - objTopY) / (ox - objX) : -(oy - objTopY) / (ox - objX);
-      let ray2End = castRayToBounds(ox, oy, slopeP, isLens ? 1 : -1, bounds);
+      let ray2End = castRay(ox, oy, slopeP, isLens ? 1 : -1);
       drawDottedRay(ox, oy, ray2End.x, ray2End.y, OpticalColors.ray2, pulseOffset, [5, 6]);
-
+      
       if (!isReal) {
         ctx.setLineDash([3, 4]);
         ctx.strokeStyle = OpticalColors.rayVirt;
@@ -415,8 +509,7 @@ function render() {
 
       if (Math.abs(hitY2 - oy) <= ap) {
         drawDottedRay(objX, objTopY, hitX2, hitY2, OpticalColors.ray2, pulseOffset, [5, 6]);
-        let dir2 = isLens ? 1 : -1;
-        let ray2End = { x: dir2 > 0 ? bounds.maxX : bounds.minX, y: hitY2 };
+        let ray2End = castRay(hitX2, hitY2, 0, isLens ? 1 : -1);
         drawDottedRay(hitX2, hitY2, ray2End.x, ray2End.y, OpticalColors.ray2, pulseOffset, [5, 6]);
 
         if (!isReal) {
@@ -431,50 +524,53 @@ function render() {
       }
     }
 
-    // Ray 3: Optical Center / Center of Curvature
-    if (isLens) {
-      let slope3 = (oy - objTopY) / (ox - objX);
-      let ray3End = castRayToBounds(objX, objTopY, slope3, 1, bounds);
-      drawDottedRay(objX, objTopY, ray3End.x, ray3End.y, OpticalColors.ray3, pulseOffset, [3, 4]);
-    } else {
-      let slope3 = (oy - objTopY) / (Cx - objX);
-      let hitY3 = objTopY + slope3 * (ox - objX);
-      let hitX3 = getCurvedHitX(hitY3, isMirror, isConcave, R, ox, oy);
-      drawDottedRay(objX, objTopY, hitX3, hitY3, OpticalColors.ray3, pulseOffset, [3, 4]);
-      let ray3End = castRayToBounds(hitX3, hitY3, slope3, -1, bounds);
-      drawDottedRay(hitX3, hitY3, ray3End.x, ray3End.y, OpticalColors.ray3, pulseOffset, [3, 4]);
-    }
+    // RAY 3: Center / Optical Center
+    let distToC = Math.abs(objX - Cx);
+    if (distToC > 2.0 || isLens) {
+      if (isLens) {
+        let slope3 = (oy - objTopY) / (ox - objX);
+        let ray3End = castRay(objX, objTopY, slope3, 1);
+        drawDottedRay(objX, objTopY, ray3End.x, ray3End.y, OpticalColors.ray3, pulseOffset, [3, 4]);
+      } else {
+        let slope3 = (oy - objTopY) / (Cx - objX);
+        let hitY3 = objTopY + slope3 * (ox - objX);
+        let hitX3 = getCurvedHitX(hitY3, isMirror, isConcave, R, ox, oy);
+        drawDottedRay(objX, objTopY, hitX3, hitY3, OpticalColors.ray3, pulseOffset, [3, 4]);
+        let ray3End = castRay(hitX3, hitY3, slope3, -1);
+        drawDottedRay(hitX3, hitY3, ray3End.x, ray3End.y, OpticalColors.ray3, pulseOffset, [3, 4]);
+      }
 
-    if (!isReal) {
-      ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = OpticalColors.rayVirt;
-      ctx.beginPath();
-      ctx.moveTo(ox, oy);
-      ctx.lineTo(imgX, imgTopY);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      if (!isReal) {
+        ctx.setLineDash([3, 4]);
+        ctx.strokeStyle = OpticalColors.rayVirt;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(imgX, imgTopY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
   } else {
-    // AT FOCUS (u = f): Strictly Parallel Emergent Beam
+    // AT FOCUS (u = f) PARALLEL EMERGENT BEAM
     let hitX1 = getCurvedHitX(objTopY, isMirror, isConcave, R, ox, oy);
     drawDottedRay(objX, objTopY, hitX1, objTopY, OpticalColors.ray1, pulseOffset, [8, 8]);
     
     let targetF1 = (!isLens && State.type === 'concave_mirror') ? Fx : (isLens && State.type === 'convex_lens' ? F2x : Fx);
     let slope1 = (oy - objTopY) / (targetF1 - hitX1);
     let dir1 = isLens ? 1 : -1;
-    let ray1End = castRayToBounds(hitX1, objTopY, slope1, dir1, bounds);
+    let ray1End = castRay(hitX1, objTopY, slope1, dir1);
     drawDottedRay(hitX1, objTopY, ray1End.x, ray1End.y, OpticalColors.ray1, pulseOffset, [8, 8]);
 
     if (isLens) {
       let slope3 = (oy - objTopY) / (ox - objX);
-      let ray3End = castRayToBounds(objX, objTopY, slope3, 1, bounds);
+      let ray3End = castRay(objX, objTopY, slope3, 1);
       drawDottedRay(objX, objTopY, ray3End.x, ray3End.y, OpticalColors.ray3, pulseOffset, [3, 4]);
     } else {
       let slope3 = (oy - objTopY) / (Cx - objX);
       let hitY3 = objTopY + slope3 * (ox - objX);
       let hitX3 = getCurvedHitX(hitY3, isMirror, isConcave, R, ox, oy);
       drawDottedRay(objX, objTopY, hitX3, hitY3, OpticalColors.ray3, pulseOffset, [3, 4]);
-      let ray3End = castRayToBounds(hitX3, hitY3, slope3, -1, bounds);
+      let ray3End = castRay(hitX3, hitY3, slope3, -1);
       drawDottedRay(hitX3, hitY3, ray3End.x, ray3End.y, OpticalColors.ray3, pulseOffset, [3, 4]);
     }
   }
@@ -509,12 +605,13 @@ canvas.addEventListener('pointerdown', (e) => {
   const isConcave = State.type.startsWith('concave');
   const isLens = State.type.includes('lens');
   const Fx = isLens ? (State.ox - Math.abs(State.f)) : (State.ox + (isConcave ? -State.f : State.f));
+  const isInfinityObj = Math.abs(State.u) >= 500;
 
   const hitRadius = 36 / State.zoom;
 
-  if (Math.hypot(pt.x - objX, pt.y - objTopY) < hitRadius) {
+  if (!isInfinityObj && Math.hypot(pt.x - objX, pt.y - objTopY) < hitRadius) {
     State.dragTarget = 'obj_height';
-  } else if (Math.hypot(pt.x - objX, pt.y - State.oy) < hitRadius || Math.abs(pt.x - objX) < hitRadius) {
+  } else if (!isInfinityObj && (Math.hypot(pt.x - objX, pt.y - State.oy) < hitRadius || Math.abs(pt.x - objX) < hitRadius)) {
     State.dragTarget = 'obj_pos';
   } else if (Math.hypot(pt.x - Fx, pt.y - State.oy) < hitRadius) {
     State.dragTarget = 'focal_point';
@@ -533,20 +630,23 @@ window.addEventListener('pointermove', (e) => {
 
   if (State.dragTarget === 'obj_pos') {
     let newU = pt.x - State.ox;
-    if (newU < -10) State.u = newU;
+    if (newU < -10) {
+      State.u = newU;
+      State.targetU = newU;
+    }
     document.querySelectorAll('.snap-btn').forEach(b => b.classList.remove('active'));
   } else if (State.dragTarget === 'obj_height') {
-    State.ho = State.oy - pt.y;
+    let newHo = State.oy - pt.y;
+    State.ho = Math.max(15, Math.min(State.aperture, newHo));
   } else if (State.dragTarget === 'focal_point') {
     let newF = Math.abs(pt.x - State.ox);
     if (newF >= 40 && newF <= 400) {
       State.f = newF;
+      renderLandmarkBar();
     }
   } else if (State.dragTarget === 'aperture') {
     let newAp = Math.abs(pt.y - State.oy);
-    if (newAp >= 30) {
-      State.aperture = newAp;
-    }
+    State.aperture = Math.max(State.ho, Math.max(30, newAp));
   } else if (State.dragTarget === 'pan') {
     State.panX = e.clientX - startX;
     State.panY = e.clientY - startY;
@@ -563,9 +663,9 @@ const elSphere = document.getElementById('btnSphereGuide');
 const elTheme = document.getElementById('themeToggle');
 const elOptic = document.getElementById('opticSelect');
 const elObj = document.getElementById('objectTypeSelect');
-const elLandmark = document.getElementById('landmarkBar');
 const elUpload = document.getElementById('btnUpload');
 const elFile = document.getElementById('fileInput');
+const elAutopilot = document.getElementById('btnAutopilot');
 
 if (elZoomIn) elZoomIn.addEventListener('click', () => { State.targetZoom = Math.min(2.4, State.targetZoom * 1.25); });
 if (elZoomOut) elZoomOut.addEventListener('click', () => { State.targetZoom = Math.max(0.4, State.targetZoom / 1.25); });
@@ -573,10 +673,11 @@ if (elReset) elReset.addEventListener('click', () => {
   State.targetZoom = 1.0;
   State.panX = 0;
   State.panY = 0;
-  State.u = -240;
+  State.targetU = -240;
   State.f = 120;
   State.ho = 60;
   State.aperture = 140;
+  renderLandmarkBar();
 });
 
 if (elSphere) elSphere.addEventListener('click', (e) => {
@@ -590,6 +691,12 @@ if (elTheme) elTheme.addEventListener('click', () => {
   const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   root.setAttribute('data-theme', next);
 });
+
+if (elAutopilot) {
+  elAutopilot.addEventListener('click', () => {
+    if (typeof Autopilot !== 'undefined') Autopilot.toggle();
+  });
+}
 
 if (elUpload && elFile) {
   elUpload.addEventListener('click', () => elFile.click());
@@ -615,23 +722,12 @@ if (elObj) elObj.addEventListener('change', (e) => {
   }
 });
 
-if (elOptic) elOptic.addEventListener('change', (e) => { State.type = e.target.value; });
-
-if (elLandmark) elLandmark.addEventListener('click', (e) => {
-  const btn = e.target.closest('.snap-btn');
-  if (!btn) return;
-  document.querySelectorAll('.snap-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  const f = Math.abs(State.f);
-  switch (btn.dataset.snap) {
-    case 'infinity': State.u = -520; break;
-    case 'beyond_c': State.u = -(2 * f + 80); break;
-    case 'at_c': State.u = -(2 * f); break;
-    case 'between_c_f': State.u = -(1.5 * f); break;
-    case 'at_f': State.u = -f; break;
-    case 'between_f_p': State.u = -(0.5 * f); break;
-  }
+if (elOptic) elOptic.addEventListener('change', (e) => {
+  State.type = e.target.value;
+  renderLandmarkBar();
 });
 
+// Initial Setup
+renderLandmarkBar();
 resizeCanvas();
 animate();

@@ -28,20 +28,15 @@
 
       <input type="file" id="fileInput" accept="image/*" style="display:none;" />
       <button id="btnUpload" class="btn" title="Upload Custom Photo">LOAD IMAGE</button>
+      <button id="btnAutopilot" class="btn" title="Auto-demonstrate textbook cases">AUTOPILOT</button>
       <button id="btnSphereGuide" class="btn">SPHERE GUIDE</button>
       <button id="btnResetView" class="btn">RESET</button>
       <button id="themeToggle" class="btn">THEME</button>
     </div>
   </header>
 
-  <nav class="landmark-bar" id="landmarkBar">
-    <button class="snap-btn" data-snap="infinity">u = ∞</button>
-    <button class="snap-btn" data-snap="beyond_c">Beyond C</button>
-    <button class="snap-btn" data-snap="at_c">At C (2F)</button>
-    <button class="snap-btn" data-snap="between_c_f">Between C &amp; F</button>
-    <button class="snap-btn" data-snap="at_f">At Focus (F)</button>
-    <button class="snap-btn" data-snap="between_f_p">Inside Focus</button>
-  </nav>
+  <!-- Dynamic Landmark Bar updated by Optic Type -->
+  <nav class="landmark-bar" id="landmarkBar"></nav>
 
   <main class="viewport-frame">
     <canvas id="bench"></canvas>
@@ -92,7 +87,7 @@
 
   <script src="image_processor.js"></script>
   <script src="physics.js"></script>
+  <script src="autopilot.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>
-
