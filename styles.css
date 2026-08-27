@@ -1,0 +1,304 @@
+:root[data-theme="dark"] {
+  --bg: #08090c;
+  --surface: #0f1117;
+  --surface-raised: #151821;
+  --border: #1e222e;
+  --border-strong: #2d3345;
+  --grid: #12151d;
+  --axis: #262b3a;
+  --text-main: #f1f3f7;
+  --text-muted: #6b7280;
+  --text-dim: #404656;
+  --accent: #ffffff;
+  --optic-body: #ffffff;
+  --guide: rgba(255, 255, 255, 0.12);
+  --ray-1: #ffffff;
+  --ray-2: #9ca3af;
+  --ray-3: #6b7280;
+  --ray-virt: #d1d5db;
+  --highlight: #fef08a;
+}
+
+:root[data-theme="light"] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-raised: #eceff3;
+  --border: #d8dde6;
+  --border-strong: #b5bcc9;
+  --grid: #eaedf2;
+  --axis: #9ca3af;
+  --text-main: #0c0d12;
+  --text-muted: #6b7280;
+  --text-dim: #9ca3af;
+  --accent: #000000;
+  --optic-body: #000000;
+  --guide: rgba(0, 0, 0, 0.12);
+  --ray-1: #000000;
+  --ray-2: #4b5563;
+  --ray-3: #6b7280;
+  --ray-virt: #374151;
+  --highlight: #854d0e;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  padding: 16px;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100vh;
+  letter-spacing: -0.01em;
+}
+
+.mono {
+  font-family: "SF Mono", "JetBrains Mono", "Courier Prime", monospace;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Minimalist Lab Header */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.system-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-main);
+}
+
+.system-title::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+select, .btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+select:hover, .btn:hover {
+  border-color: var(--border-strong);
+}
+
+.btn.active {
+  background: var(--text-main);
+  color: var(--bg);
+  border-color: var(--text-main);
+  font-weight: 600;
+}
+
+/* Landmark Navigation Bar */
+.landmark-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.landmark-bar::-webkit-scrollbar { display: none; }
+
+.snap-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-family: inherit;
+  padding: 5px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.snap-btn:hover {
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+
+.snap-btn.active {
+  background: var(--surface-raised);
+  border-color: var(--text-main);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+/* Optical Bench Frame */
+.viewport-frame {
+  position: relative;
+  width: 100%;
+  height: 420px;
+  min-height: 380px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.bench-ruler-top {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.bench-ruler-bottom {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  font-size: 10px;
+  color: var(--text-main);
+  font-weight: 600;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.zoom-dock {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.btn-dock {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 2px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease;
+}
+.btn-dock:hover { border-color: var(--text-main); }
+
+/* Dashboard Telemetry Cards */
+.dashboard {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 680px) {
+  .dashboard { grid-template-columns: 1fr; }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.tele-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tele-label {
+  font-size: 9px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tele-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.derivation-container {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.derivation-container b {
+  font-weight: 700;
+  color: var(--accent);
+}
+

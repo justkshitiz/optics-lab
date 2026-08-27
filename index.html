@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Optical Bench Laboratory Engine</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <header>
+    <div class="system-title">OPTICS BENCH // LAB V3</div>
+    <div class="controls">
+      <select id="opticSelect">
+        <option value="concave_mirror">Concave Mirror (f &lt; 0)</option>
+        <option value="convex_mirror">Convex Mirror (f &gt; 0)</option>
+        <option value="convex_lens">Convex Lens (f &gt; 0)</option>
+        <option value="concave_lens">Concave Lens (f &lt; 0)</option>
+      </select>
+
+      <select id="objectTypeSelect">
+        <option value="candle">Candle</option>
+        <option value="arrow">Arrow</option>
+        <option value="letter_f">Letter 'F' (Inversion Test)</option>
+        <option value="pin">Optical Pin</option>
+        <option value="custom">Upload Device Image...</option>
+      </select>
+
+      <input type="file" id="fileInput" accept="image/*" style="display:none;" />
+      <button id="btnUpload" class="btn" title="Upload Custom Photo">LOAD IMAGE</button>
+      <button id="btnSphereGuide" class="btn">SPHERE GUIDE</button>
+      <button id="btnResetView" class="btn">RESET</button>
+      <button id="themeToggle" class="btn">THEME</button>
+    </div>
+  </header>
+
+  <nav class="landmark-bar" id="landmarkBar">
+    <button class="snap-btn" data-snap="infinity">u = ∞</button>
+    <button class="snap-btn" data-snap="beyond_c">Beyond C</button>
+    <button class="snap-btn" data-snap="at_c">At C (2F)</button>
+    <button class="snap-btn" data-snap="between_c_f">Between C &amp; F</button>
+    <button class="snap-btn" data-snap="at_f">At Focus (F)</button>
+    <button class="snap-btn" data-snap="between_f_p">Inside Focus</button>
+  </nav>
+
+  <main class="viewport-frame">
+    <canvas id="bench"></canvas>
+    
+    <div class="bench-ruler-top mono" id="miniReadout">--</div>
+    <div class="bench-ruler-bottom mono" id="zoneIndicator">ZONE: --</div>
+
+    <div class="zoom-dock">
+      <button id="btnZoomIn" class="btn-dock" title="Zoom In">+</button>
+      <button id="btnZoomOut" class="btn-dock" title="Zoom Out">−</button>
+    </div>
+  </main>
+
+  <section class="dashboard">
+    <div class="card">
+      <div class="card-heading">
+        <span>Cartesian Vector Telemetry</span>
+        <span class="mono" id="teleNature" style="color:var(--text-main);">--</span>
+      </div>
+      <div class="telemetry-grid">
+        <div class="tele-block">
+          <span class="tele-label">Object (u)</span>
+          <span class="tele-value mono" id="teleU">--</span>
+        </div>
+        <div class="tele-block">
+          <span class="tele-label">Focus (f)</span>
+          <span class="tele-value mono" id="teleF">--</span>
+        </div>
+        <div class="tele-block">
+          <span class="tele-label">Image (v)</span>
+          <span class="tele-value mono" id="teleV">--</span>
+        </div>
+        <div class="tele-block">
+          <span class="tele-label">Mag (m)</span>
+          <span class="tele-value mono" id="teleM">--</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-heading">
+        <span>Cartesian Formula Derivation</span>
+        <span class="mono" id="mathEquationHeader">1/v + 1/u = 1/f</span>
+      </div>
+      <div id="derivationTrace" class="derivation-container mono">--</div>
+    </div>
+  </section>
+
+  <script src="image_processor.js"></script>
+  <script src="physics.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
+

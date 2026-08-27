@@ -1,0 +1,11 @@
+*.o
+*.out
+*.exe
+optics_core
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*~
+*.swp
+*.log
